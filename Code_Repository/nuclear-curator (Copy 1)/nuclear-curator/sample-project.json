@@ -1,0 +1,20 @@
+{
+  "dataset_id": "experiment-001-segmentation-v1",
+  "detections": "detections.csv",
+  "database": "curation.sqlite",
+  "crop_size": 64,
+  "reviewer": "your-name",
+  "model": {
+    "name": "your-segmentation-model",
+    "version": "1.0",
+    "weights_sha256": "replace-with-actual-weights-hash",
+    "parameters": {}
+  },
+  "sources": {
+    "FOV_001": {
+      "image": "images/FOV_001.tif",
+      "mask": "masks/FOV_001_labels.tif",
+      "axes": "TZYX"
+    }
+  }
+}
