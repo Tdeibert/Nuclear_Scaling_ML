@@ -1,0 +1,23 @@
+{
+  "dataset_id": "synthetic-demo-v1",
+  "detections": "detections.csv",
+  "database": "curation.sqlite",
+  "crop_size": 64,
+  "model": {
+    "name": "synthetic-generator",
+    "version": "1",
+    "weights_sha256": null
+  },
+  "sources": {
+    "A01": {
+      "image": "A01.npy",
+      "mask": "A01-labels.npy",
+      "axes": "TZYX"
+    },
+    "A02": {
+      "image": "A02.npy",
+      "mask": "A02-labels.npy",
+      "axes": "TZYX"
+    }
+  }
+}
