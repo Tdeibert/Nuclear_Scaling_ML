@@ -1,0 +1,29 @@
+{
+  "crop_size": 64,
+  "database": "curation.sqlite",
+  "dataset_id": "demo-notebook-v1",
+  "detections": "detections.csv",
+  "model": {
+    "name": "synthetic-generator",
+    "version": "1"
+  },
+  "reviewer": "Your name",
+  "sources": {
+    "A01": {
+      "axes": "TZYX",
+      "image": "0000-image.npy",
+      "mask": "0000-mask.npy",
+      "upstream_reference": {
+        "image": "/home/tdeibert/Projects/Nuclear_Scaling/Code_Repository/nuclear-curator (Copy 1)/nuclear-curator/demo-project/A01.npy"
+      }
+    },
+    "A02": {
+      "axes": "TZYX",
+      "image": "0001-image.npy",
+      "mask": "0001-mask.npy",
+      "upstream_reference": {
+        "image": "/home/tdeibert/Projects/Nuclear_Scaling/Code_Repository/nuclear-curator (Copy 1)/nuclear-curator/demo-project/A02.npy"
+      }
+    }
+  }
+}
