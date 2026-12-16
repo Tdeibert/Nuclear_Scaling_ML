@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "rigs": {
+    "nikon_csu_w1_fusion_60x": {
+      "microscope": "Nikon CSU-W1 spinning-disk confocal",
+      "camera": "Hamamatsu ORCA-Fusion C14440-20UP SN:502907",
+      "sensor_pixel_um": 6.5,
+      "objective_magnification": 60,
+      "objective_NA": 1.42,
+      "immersion": "oil",
+      "binning_xy": [
+        1,
+        1
+      ],
+      "relay_magnification": 1.0,
+      "pixel_size_x_um": 0.108333333333333,
+      "pixel_size_y_um": 0.108333333333333,
+      "z_step_um": 1.0,
+      "calibration_source": "Acquisition ND2 voxel calibration, corroborated by Original Metadata CSV; user confirmed acquisition hardware",
+      "sensor_spec_source": "https://camera.hamamatsu.com/content/dam/hamamatsu-photonics/sites/documents/99_SALES_LIBRARY/sys/SCAS0138E_C14440-20UP_tec.pdf",
+      "note": "Acquisition-specific calibration. Recheck spacing for future acquisitions; objective NA is 1.42 per acquisition metadata, confirmed by user.",
+      "objective_name": "PLAN APO \u03bbD 60x OIL OFN25 DIC N2",
+      "objective_code": "MRD71670"
+    }
+  }
+}

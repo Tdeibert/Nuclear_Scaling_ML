@@ -73,3 +73,40 @@ def test_notebook_nonblocking_launch(tmp_path, monkeypatch):
         assert session.to_dataframe().iloc[0].curation_state == 'valid'
     finally:
         session.close()
+
+
+def test_centrosome_click_and_navigation(tmp_path, monkeypatch):
+    import napari
+    import pandas as pd
+    from types import SimpleNamespace
+    from qtpy.QtWidgets import QMessageBox
+    from nuclear_curator import curate
+    from nuclear_curator.gui import Curator
+    errors=[]
+    monkeypatch.setattr(QMessageBox,'warning',lambda parent,title,text: errors.append(text))
+    df=pd.DataFrame([dict(nucleus_id=str(i),condition='c',FOV=f,time_min=0,
+        frame_index=0,best_z=0,centroid_x=4,centroid_y=4,area_um2=5) for i,f in enumerate(['A','B'])])
+    session=curate(df,{'A':np.zeros((2,12,12)), 'B':np.zeros((2,12,12))},axes='ZYX',dataset_id='d',session_dir=tmp_path/'s',show=False)
+    viewer=napari.Viewer(show=False)
+    try:
+        widget=Curator(viewer,session.cfg,session.rows,session.store,session.images)
+        widget.reviewer.setText('tester')
+        widget.arm_centrosome(True)
+        widget.centrosome_click(widget.image_layer,SimpleNamespace(button=1,position=(0,1,5.25,7.5)))
+        assert not widget.place_button.isChecked()
+        assert widget.centrosome_layer.data.tolist()==[[0,1,5.25,7.5]]
+        widget.goto_centrosome()
+        assert viewer.dims.point[1]==1
+        widget.select(1)
+        assert len(widget.centrosome_layer.data)==0
+        widget.select(0)
+        assert widget.centrosome_layer.data[0,3]==7.5
+        widget.arm_centrosome(True)
+        widget.centrosome_click(widget.image_layer,SimpleNamespace(button=1,position=(1,0,5,7)))
+        assert errors and widget.centrosome_layer.data[0,3]==7.5
+        widget.clear_centrosome()
+        assert len(widget.centrosome_layer.data)==0
+        assert len(session.store.centrosome_history(session.rows[0]['detection_id']))==2
+    finally:
+        viewer.close()
+        session.close()

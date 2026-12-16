@@ -1,0 +1,8 @@
+# Use the existing "Nuclear Curator" kernel (~/.conda/envs/nuclear-curator), which has everything below.
+# To recreate elsewhere: install the curator from Code_Repository/nuclear-curator (Copy 1)/nuclear-curator
+# (pip install -e <that folder>), then these extras.
+nuclear-curator>=0.3.0
+nd2>=0.10,<1
+scipy>=1.11,<2
+scikit-image>=0.22,<1
+matplotlib>=3.8,<4

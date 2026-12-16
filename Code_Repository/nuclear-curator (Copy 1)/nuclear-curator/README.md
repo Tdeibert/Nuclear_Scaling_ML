@@ -62,10 +62,10 @@ Enter your reviewer name. Select a reason when marking invalid or uncertain. Add
 | A | Valid / accept |
 | X | Invalid / exclude |
 | U | Uncertain |
-| R | Restore to unreviewed |
+| R | Restore default valid (not manually reviewed) |
 | N / P | Next / previous |
 
-Keys are scoped to napari's viewer; typing in reviewer/note fields is ordinary text entry. Decisions do not automatically advance. Restore appends a new event and clears the active reason/note; prior events remain available in Show review history. Changing a reason/note requires pressing a decision button to save. Excluded detections remain visible in red. Use `curation_state == 'valid'` for a conservative analysis subset; unreviewed and uncertain remain separate.
+Keys are scoped to napari's viewer; typing in reviewer/note fields is ordinary text entry. Decisions do not automatically advance. Restore appends a new event and clears the active reason/note; prior events remain available in Show review history. Changing a reason/note requires pressing a decision button to save. Excluded detections remain visible in red. All detections are included by default. Mark invalid or uncertain to exclude them from cleaned analysis. `curation_state` reports the effective state; `curation_review_state` preserves whether you actually reviewed the detection.
 
 ## Connect your pipeline
 
@@ -77,6 +77,16 @@ Each FOV points to one scalar TIFF or NPY stack, with declared axes `YX`, `ZYX`,
 
 Use a new dataset ID/database when changing detection measurements, model version, source paths, or source-axis configuration. Existing imported rows and source/model metadata are checked on reopen. Source files should themselves be immutable/versioned; the MVP hashes them at export, not at every launch, so replacing image bytes in place before export is not detected against the original import.
 
+## Centrosome annotation
+
+Select a nucleus, navigate to the centrosome's z plane if needed, and press **C** or **Place / replace centrosome**. Click the image to save one point for that detection. The cyan cross belongs only to the selected nucleus and appears on its recorded z plane. Press C again without clicking to cancel placement. Use **Go to centrosome** to return to the saved plane; **Clear centrosome** appends a removal event. Selecting another nucleus cancels placement. Points are placed only in the 2D XY view at the selected detection's time point; moving to another time cannot accidentally assign it to that nucleus.
+
+Coordinates are zero-based pixels in the supplied image, with fractional x/y retained. The stored z is the clicked plane, not necessarily the nucleus's best z. This version supports one centrosome point per detection/time point, not multiple centrosomes per nucleus. Use the placement control to replace a point; direct marker dragging is disabled so changes always pass through audited saves. A missing point means unannotated or cleared, not a biological claim of absence.
+
+`session.to_dataframe()` now includes `centrosome_status`, `centrosome_x_px`, `centrosome_y_px`, `centrosome_z_index`, `centrosome_frame_index`, reviewer, timestamp and event ID. Coordinates refer to the session image; the Control notebook's `source_frame_index` maps back to the full acquisition. Changes persist independently of valid/invalid review states. Existing databases gain an append-only `centrosome_events` table on open without modifying detections or earlier review decisions.
+
+Exports include these fields in `curated_detections.csv`, plus `centrosome_annotations.jsonl` for every detection (even unreviewed ones), with the full annotation history. Valid/invalid example metadata also includes the annotation, crop-relative XY and `centrosome_visible_in_image_crop`; that flag is false when the point is outside the crop or on another z plane. The nucleus crop itself remains on best_z. Source image references retain access to the annotated plane.
+
 ## Training exports
 
 Use Export training snapshot or:
@@ -85,7 +95,7 @@ Use Export training snapshot or:
 nuclear-curator export demo-project/project.json training-snapshot-001
 ```
 
-Destination must not already exist. Valid and invalid examples export as individual folders named by stable detection ID. Each contains:
+Destination must not already exist. Explicitly reviewed valid and invalid examples export as individual folders named by stable detection ID. Each contains:
 
 - `image.tif`: original-intensity 2D crop at the detection's frame and best z.
 - `instance_labels.tif`: original instance labels in the crop, if supplied.
@@ -124,3 +134,22 @@ This is a local single-reviewer MVP. SQLite serializes writes and keeps their pr
 API references: [napari Points](https://napari.org/stable/api/napari.layers.Points.html), [napari points guide](https://napari.org/stable/howtos/layers/points.html), [PyQtGraph ScatterPlotItem](https://pyqtgraph.readthedocs.io/en/pyqtgraph-0.13.1/graphicsItems/scatterplotitem.html).
 
 Build verification: 14 tests passed (including notebook snapshot persistence, input-change detection, export provenance and nonblocking Qt launch) with Python 3.13, napari 0.6.6, PyQtGraph 0.14.0, and NumPy 2.5.5. Qt selection logic was exercised offscreen; full OpenGL rendering and manual desktop interaction were not verified in the build environment. Third-party deprecation warnings remain.
+
+## Default inclusion (0.2.1)
+
+This reviewer supports outlier removal: no decision means valid for analysis. Existing unreviewed detections are automatically included, without manufacturing review events. Invalid and uncertain detections are excluded. Restore returns to default valid.
+
+Notebook and CSV fields: `curation_state` is effective valid/invalid/uncertain, `curation_review_state` is the original audit state (including unreviewed), `curation_reviewed` distinguishes explicit decisions, and `curation_included` selects cleaned data. Existing raw detections and event history are untouched. In the viewer, pale green indicates default valid and saturated green indicates confirmed valid.
+
+Training crops still require an explicit valid/invalid decision, so uninspected detections do not silently become human-confirmed training labels. The full CSV includes all detections with their inclusion and review fields.
+
+## Multichannel review, custom plot axes and separate-process viewer (0.3.0)
+
+All earlier behavior is unchanged: defaults, keys, review states, centrosome placement, exports and existing projects.
+
+- **Multichannel sources.** `axes` may include one `C` axis before `YX` (for example `ZCYX`). Each channel opens as its own additive napari layer, named by `channels=[...]` and colored by `colormaps=[...]` in `curate()`, or by the same keys per source in `project.json`. Masks use the same axes without `C`. A centrosome click works on any channel layer. Training crops from multichannel sources are exported as `CYX`, and `metadata.json` records `channels`.
+- **Plot axes.** `curate(..., plot=dict(x='volume_um3', y='area_um2', x_label=..., x_units=..., y_label=..., y_units=...))` chooses which detection columns are plotted. This helps single-time-point data, where time on the x axis is degenerate. Plot columns must be finite numbers. Defaults remain time versus area.
+- **Centrosome status in the plot.** Detections with a saved centrosome are drawn as ★; others stay ●. The colors still show review state.
+- **Separate-process viewer.** `open_in_separate_process(project, env=...)` runs `nuclear-curator open project.json` in a child process. A native Qt/OpenGL crash then cannot kill the notebook kernel, and no `%gui qt` is needed. Read results at any time with `resume_curation(project, show=False).to_dataframe()`. Use `env=dict(QT_XCB_GL_INTEGRATION='xcb_egl')` on workstations where the NVIDIA GLX path crashes.
+
+Tests: `tests/test_multichannel.py`. The full suite (21 tests) passes with `QT_QPA_PLATFORM=offscreen`.

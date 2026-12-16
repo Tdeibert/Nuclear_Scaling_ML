@@ -32,3 +32,7 @@ SQLite tables:
 The application validates `state ∈ {unreviewed,valid,invalid,uncertain}` and reason against its vocabulary. Invalid/uncertain require a reason. SQLite triggers block UPDATE/DELETE of detections and events; imports and decisions are transactional. This protects against accidental edits through the app, not a database administrator who removes triggers. Raw rows remain even if a later CSV omits them; the GUI/export operate on rows in the currently loaded CSV.
 
 Export JSONL has one object per valid/invalid detection. Source SHA-256 identifies bytes at export time. Each record includes `schema_version`, `dataset_id`, `detection`, `decision`, `audit_history`, `model`, `source`, `source_axes`, `crop_bounds_yxyx` (exclusive upper bounds), `crop_origin_xy`, `centroid_in_crop_xy`, relative asset paths, `target_label_present`, `mask_role`, and `split_group`. Null mask paths mean unavailable, never a fabricated empty mask.
+
+## Centrosome extension (app 0.2.0; export schema 2)
+
+`centrosome_events(event_id, detection_id, timestamp_utc, reviewer, action, frame_index, z_index, y_px, x_px)` is append-only. `action` is set or clear; clear has null coordinates. No event means unannotated. Latest set means placed; latest clear means cleared. One point is associated with a detection ID (which already includes FOV/frame/nucleus). Old databases are extended on opening; the original detection/review tables are unchanged. Export schema 2 adds annotations and history.

@@ -1,0 +1,29 @@
+Single-FOV Centrosome Workflow v2 — start here (2026-12-16)
+
+START
+1. Open Single_FOV_Centrosome_Workflow.ipynb with this folder as the working directory.
+2. Select the "Nuclear Curator" kernel. It has nuclear_curator 0.3.0 installed editable from
+   Code_Repository/nuclear-curator (Copy 1)/nuclear-curator, plus nd2.
+3. Run Sections 0-1 (segmentation, ~1 min, cached), then Section 2. The standard Nuclear Curator window opens.
+4. In the curator: click a nucleus (plot or image), mark Invalid/Uncertain if needed, press C and click its centrosome.
+   Everything saves immediately. Close the window when done.
+5. Run Sections 3-4 (analysis and export).
+
+WHAT CHANGED FROM v1
+- The inline magicgui curator (Load selected nucleus / Record decision / Refresh IDs / Save draft / Finalize) is
+  replaced by the existing Nuclear Curator GUI, extended to v0.3.0 (multichannel layers, volume-vs-area plot,
+  star markers for placed centrosomes, separate-process launch).
+- Droplet domains are no longer computed or hand-picked before curation. They are found after curation, only on
+  accepted analysis planes, as the domain component containing the centrosome. domain_mode='fov' is the fallback.
+- Masks are read-only in the curator, as in the original. Fix bad nuclei by marking them Invalid, or by changing SEG_CFG.
+- The analysis plane is each nucleus's largest segmented cross-section (best_z). The clicked centrosome z is recorded.
+- Old v1 runs remain in single_fov_runs/07a02d052330845c (draft-only reviews; none finalized). v2 uses a new run key.
+- Notebook backups: Single_FOV_Centrosome_Workflow.before_*.ipynb.
+
+VALIDATION (2026-12-16)
+- Curator test suite: 21 passed (17 original + 4 new multichannel/plot/GUI tests).
+- Full notebook run on the real ND2 in a scratch folder, with a TEST-ONLY programmatic centrosome: segmentation, session
+  creation, exclusion reporting, automatic domain, radial sweep, 7 figure pairs and export completed in 59 s.
+- The curator widget was built offscreen on the real session (3 channel layers, star marker, centrosome click on a
+  channel layer). The separate-process viewer started without errors offscreen.
+- Not verified: on-screen rendering on the Star-Forge display. No real centrosome labels or decisions were created.

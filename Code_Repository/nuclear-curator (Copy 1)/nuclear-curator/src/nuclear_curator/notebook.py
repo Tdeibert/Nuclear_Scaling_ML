@@ -59,7 +59,10 @@ class CurationSession:
         for row in self.rows:
             decision = self.store.current(row['detection_id'])
             result.append(dict(row, **{f'curation_{k}': decision.get(k) for k in
-                ('state', 'reason', 'note', 'reviewer', 'event_id', 'timestamp_utc')}))
+                ('reason', 'note', 'reviewer', 'event_id', 'timestamp_utc')},
+                curation_state=decision['effective_state'], curation_review_state=decision['state'],
+                curation_reviewed=decision['reviewed'], curation_included=decision['included'],
+                **{f'centrosome_{k}': v for k, v in self.store.centrosome(row['detection_id']).items() if k not in ('detection_id','action')}))
         return pd.DataFrame(result)
 
     def export(self, destination):
@@ -80,8 +83,32 @@ def resume_curation(project, *, show=True):
     return CurationSession(project, show=show)
 
 
+def open_in_separate_process(project, *, log_path=None, python=None, env=None):
+    """Open the standard curator GUI for a saved session in its own Python process.
+
+    Equivalent to `nuclear-curator open project.json`. A native Qt/OpenGL crash then
+    cannot kill the notebook kernel, and no `%gui qt` is needed. Decisions are saved
+    to the session database as usual; read them afterwards with
+    `resume_curation(project, show=False)`. env: extra environment variables for the
+    viewer process only (for example QT_XCB_GL_INTEGRATION='xcb_egl').
+    """
+    import os
+    import subprocess
+    import sys
+    project = Path(project).resolve()
+    if not project.is_file():
+        raise FileNotFoundError(project)
+    child_env = dict(os.environ, **(env or {}))
+    child_env.setdefault('QT_API', 'pyqt6')
+    log_path = Path(log_path) if log_path else project.parent / 'viewer.log'
+    with log_path.open('w') as log:
+        return subprocess.Popen([python or sys.executable, '-m', 'nuclear_curator.cli', 'open', str(project)],
+                                env=child_env, stdout=log, stderr=subprocess.STDOUT)
+
+
 def curate(detections, images, *, axes, dataset_id, session_dir, masks=None,
-           model=None, source_references=None, reviewer='', crop_size=64, show=True):
+           model=None, source_references=None, reviewer='', crop_size=64, show=True,
+           channels=None, colormaps=None, plot=None):
     """Create/reuse a persistent snapshot, then open a nonblocking napari viewer.
 
     images/masks: dictionaries mapping string FOV IDs to NumPy arrays.
@@ -89,6 +116,13 @@ def curate(detections, images, *, axes, dataset_id, session_dir, masks=None,
     per FOV (original paths, channels, preprocessing, etc.). Arrays are saved as
     NPY snapshots so further notebook changes cannot alter reviewed examples.
     Existing sessions must match exactly; use resume_curation to skip comparison.
+
+    Multichannel images use an axes string containing C (e.g. 'ZCYX'); masks then
+    use the same axes without C. channels/colormaps: one list for all FOVs, or a
+    dictionary per FOV, naming and coloring each channel layer. plot: optional
+    dictionary choosing the review scatter plot columns, e.g.
+    dict(x='volume_um3', y='area_um2', x_label='Volume', x_units='µm³', ...).
+    Defaults remain time_min versus area_um2.
     """
     import numpy as np
     import pandas as pd
@@ -100,7 +134,7 @@ def curate(detections, images, *, axes, dataset_id, session_dir, masks=None,
     source_references = {} if source_references is None else source_references
     if set(masks) - set(images) or set(source_references) - set(images):
         raise ValueError('Mask/reference FOVs must exist in images')
-    reserved = [c for c in detections if c == 'detection_id' or str(c).startswith('curation_')]
+    reserved = [c for c in detections if c == 'detection_id' or str(c).startswith(('curation_', 'centrosome_'))]
     if reserved:
         raise ValueError(f'Pass original detections, without review columns: {reserved}')
     destination = Path(session_dir).resolve()
@@ -121,10 +155,18 @@ def curate(detections, images, *, axes, dataset_id, session_dir, masks=None,
                 np.save(staging / filename, value, allow_pickle=False)
                 source[kind] = filename
             source['upstream_reference'] = source_references.get(fov)
+            for key, value in (('channels', channels), ('colormaps', colormaps)):
+                value = value.get(fov) if isinstance(value, dict) else value
+                if value is not None:
+                    if 'C' not in source['axes']:
+                        raise ValueError(f'{key} requires a C axis in axes')
+                    source[key] = [str(v) for v in value]
             sources[fov] = source
         detections.to_csv(staging / 'detections.csv', index=False)
         cfg = dict(dataset_id=dataset_id, detections='detections.csv', database='curation.sqlite',
                    sources=sources, model=model or {}, reviewer=reviewer, crop_size=crop_size)
+        if plot:
+            cfg['plot'] = dict(plot)
         (staging / 'project.json').write_text(json.dumps(cfg, indent=2, sort_keys=True))
         validated, rows = load_project(staging / 'project.json')
         loader = Images(validated)
