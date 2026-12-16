@@ -17,8 +17,6 @@ WHAT CHANGED FROM v1
   accepted analysis planes, as the domain component containing the centrosome. domain_mode='fov' is the fallback.
 - Masks are read-only in the curator, as in the original. Fix bad nuclei by marking them Invalid, or by changing SEG_CFG.
 - The analysis plane is each nucleus's largest segmented cross-section (best_z). The clicked centrosome z is recorded.
-- Old v1 runs remain in single_fov_runs/07a02d052330845c (draft-only reviews; none finalized). v2 uses a new run key.
-- Notebook backups: Single_FOV_Centrosome_Workflow.before_*.ipynb.
 
 VALIDATION (2026-12-16)
 - Curator test suite: 21 passed (17 original + 4 new multichannel/plot/GUI tests).
